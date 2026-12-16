@@ -18,7 +18,7 @@
    choice before first paint. Print always uses the light palette.
 
    This file is inlined into index.html at build time. The only stylesheet
-   fetched is the fonts, from Google Fonts, as the books fetch theirs.
+   fetched is the fonts' (/fonts/fonts.css, this site's own copies).
    ========================================================================== */
 
 :root {
