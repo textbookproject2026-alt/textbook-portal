@@ -151,12 +151,14 @@ test('the heading is singular when there is only one live book', () => {
   assert.match(render(registry(liveBook(), { ...liveBook(), slug: 'two' })), /The books<\/h2>/);
 });
 
-test('the stylesheet is inlined; the only stylesheet URL is the fonts, off this origin', () => {
+test('the stylesheet is inlined; the only stylesheet URL is the fonts, from this site', () => {
   const html = render(registry(liveBook()));
   assert.match(html, /--portal-accent/);
   const links = [...html.matchAll(/<link[^>]+stylesheet[^>]*>/g)].map((m) => m[0]);
   assert.deepEqual(links, [`<link rel="stylesheet" href="${FONTS_HREF}">`]);
-  assert.match(FONTS_HREF, /^https:\/\/fonts\.googleapis\.com\//);
+  assert.equal(FONTS_HREF, '/fonts/fonts.css');
+  assert.doesNotMatch(html, /fonts\.(googleapis|gstatic)\.com/);
+  assert.match(html, /<link rel="preload" href="\/fonts\/source-sans-3-latin-wght-normal\.woff2" as="font" type="font\/woff2" crossorigin>/);
 });
 
 test('dark mode: the saved choice is applied in <head>, and the tokens exist for both themes', () => {
@@ -324,9 +326,10 @@ test('the page: all four new sections, a graph that works without script, and st
   assert.equal(targets.length, 3);
   for (const t of targets) assert.match(html, new RegExp(`<li class="topic" id="${t}"`));
   assert.match(html, /#ontology/);
-  // Inlined: no script or same-origin stylesheet URL for the apex redirect rule to catch.
+  // Inlined: no script, and no same-origin stylesheet but the fonts' (/fonts/ is outside
+  // the apex redirect rule's paths, README "Book one's old links"; /static/ is not).
   assert.doesNotMatch(html, /<script[^>]+src=/);
-  assert.doesNotMatch(html, /<link[^>]+stylesheet[^>]+href="\//);
+  assert.doesNotMatch(html, /<link[^>]+stylesheet[^>]+href="\/(?!fonts\/)/);
   // The topic list links into the index, like the graph's nodes.
   for (const t of targets) assert.match(html, new RegExp(`<li data-label="[^"]*"><a href="#${t}">`));
 });
