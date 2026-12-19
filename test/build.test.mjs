@@ -703,3 +703,28 @@ test('donate_url: a PayPal link shows Donate in the footer and the top navigatio
     assert.doesNotMatch(page, /class="donate|>Donate<|free to read/);
   }
 });
+
+// --- 19 Dec audit: 404, sitemap, nav label, pitch -------------------------------------------
+import { renderNotFoundPage, renderSitemap, portalOrigin } from '../scripts/build.mjs';
+
+test('404: its own page in the portal frame, noindex', () => {
+  const html = renderNotFoundPage({ css: '' });
+  assert.match(html, /<title>Page not found — Confused for Now<\/title>/);
+  assert.match(html, /<meta name="robots" content="noindex">/);
+  assert.match(html, /<header class="masthead">/);
+  assert.match(html, /<footer class="colophon">/);
+  assert.match(html, /<a href="\/">home page<\/a>/);
+});
+
+test('sitemap.xml lists the portal\'s pages on its domain', () => {
+  const xml = renderSitemap(portalOrigin({ platform: { portal: { domain: 'confused4now.org' } } }));
+  assert.match(xml, /<loc>https:\/\/confused4now\.org\/<\/loc>/);
+  assert.match(xml, /<loc>https:\/\/confused4now\.org\/privacy<\/loc>/);
+});
+
+test('the nav names the browse block by what it holds; the pitch promises no margin comments', () => {
+  const books = [{ slug: 'a', status: 'live', title: 'A', maintainer: { name: 'Ann' }, site: { domain: 'a.example.org' }, content: { repo: 'o/a' }, licence: 'CC-BY-SA-4.0' }];
+  const html = renderPage({ books, sha: 'x', css: '', requestEndpoint: 'https://example.org/api/request' });
+  assert.doesNotMatch(html, /<a href="#topics">Topics<\/a>/);
+  assert.doesNotMatch(html, /margin comments, reader suggestions/);
+});

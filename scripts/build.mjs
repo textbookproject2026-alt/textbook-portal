@@ -532,7 +532,7 @@ function renderRequest(endpoint, contact, graph) {
     '    <section class="section section--request cta" id="publish">',
     '      <div class="wrap">',
     '      <h2>Publish your textbook here</h2>',
-    `      <p>Write an open textbook and we host it: its own address, margin comments, reader suggestions, an in-page editor, and a place on this page${graph ? ' and in the key-word graph' : ''}. Nothing technical is asked of you. Tell us about the book; once we have said yes, it is set up for you and you get an email with its address.</p>`,
+    `      <p>Write an open textbook and we host it: its own address, reader suggestions, an in-page editor, and a place on this page${graph ? ' and in the key-word graph' : ''}. Nothing technical is asked of you. Tell us about the book; once we have said yes, it is set up for you and you get an email with its address.</p>`,
     `      <p class="rq-guide"><a href="${GUIDE_URL}">Guide for authors</a>: everything from preparing your Word files to publishing, step by step.</p>`,
     '      <button type="button" class="btn rq-open" hidden>Start the request form</button>',
     `      <form class="request-form" data-endpoint="${escapeHtml(endpoint)}" hidden novalidate>`,
@@ -680,13 +680,53 @@ function renderPrivacy(analytics) {
  * redirect"); Cloudflare Pages serves privacy.html at /privacy.
  */
 export function renderPrivacyPage({ css, analytics = null, stats = null, portalSha = 'local', donate = '' }) {
+  return renderPlainPage({
+    title: 'Privacy — Confused for Now',
+    description: 'What Confused for Now stores, and how to turn each part off.',
+    body: renderPrivacy(analytics),
+    css, analytics, stats, portalSha, donate,
+  });
+}
+
+/* Any address the portal doesn't have: Pages serves 404.html with status 404
+   (without it, Pages answers every unknown path with the home page and a 200). */
+export function renderNotFoundPage({ css, analytics = null, stats = null, portalSha = 'local', donate = '' }) {
+  return renderPlainPage({
+    title: 'Page not found — Confused for Now',
+    description: 'This page is not on Confused for Now.',
+    robots: 'noindex',
+    body: [
+      '    <section class="section" aria-labelledby="nf-h">',
+      '      <div class="wrap prose">',
+      '      <h2 id="nf-h">Page not found</h2>',
+      '      <p>This page isn&#39;t on Confused for Now. It may have moved: the <a href="/">home page</a> lists every book.</p>',
+      '      </div>',
+      '    </section>',
+    ].join('\n'),
+    css, analytics, stats, portalSha, donate,
+  });
+}
+
+/** https://<platform.portal.domain>, or the platform's address if the registry has none. */
+export const portalOrigin = (registry) => {
+  const d = registry?.platform?.portal?.domain;
+  return `https://${isText(d) && /^[a-z0-9.-]+$/i.test(d) ? d : 'confused4now.org'}`;
+};
+
+/* sitemap.xml: the portal's own pages (each book has its own site and sitemap). */
+export function renderSitemap(origin) {
+  const urls = ['/', '/privacy'].map((p) => `  <url><loc>${escapeHtml(origin + p)}</loc></url>`);
+  return `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${urls.join('\n')}\n</urlset>\n`;
+}
+
+function renderPlainPage({ title, description, body, robots = '', css, analytics = null, stats = null, portalSha = 'local', donate = '' }) {
   return `<!doctype html>
 <html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>Privacy — Confused for Now</title>
-<meta name="description" content="What Confused for Now stores, and how to turn each part off.">
+<title>${escapeHtml(title)}</title>
+<meta name="description" content="${escapeHtml(description)}">${robots ? `\n<meta name="robots" content="${robots}">` : ''}
 <link rel="icon" href="data:,">
 <meta name="portal-version" content="${escapeHtml(portalSha)}">
 ${THEME_SCRIPT}
@@ -703,7 +743,7 @@ ${renderAnalytics(analytics)}</head>
       </div>
     </header>
 
-${renderPrivacy(analytics)}
+${body}
 
     <footer class="colophon">
       <div class="wrap">
@@ -748,7 +788,8 @@ export function renderPage({ books, sha, portalSha = 'local', css, js = '', cata
   const NAV = [
     ['books', live.length === 1 ? 'The book' : 'Books', section.books],
     ['recent', 'Recent', recent],
-    ['topics', 'Topics', browse],
+    // Named by what the block holds: topics when there are any, else only authors.
+    ['topics', kw.nodes.length ? 'Topics' : 'Authors', browse],
     ['publish', 'Publish a book', section.publish],
   ].filter(([, , html]) => html);
   const navItems = NAV.map(([id, text]) => `<a href="#${id}">${text}</a>`);
@@ -916,12 +957,14 @@ async function main() {
   // function's header. No trailing newline: the poller compares the whole body.
   writeFileSync(`${OUT_DIR}version.txt`, sha);
   writeFileSync(`${OUT_DIR}privacy.html`, renderPrivacyPage({ css, analytics: analyticsOf(registry), stats: statsOf(registry), portalSha, donate: donateOf(registry) }));
+  writeFileSync(`${OUT_DIR}404.html`, renderNotFoundPage({ css, analytics: analyticsOf(registry), stats: statsOf(registry), portalSha, donate: donateOf(registry) }));
+  writeFileSync(`${OUT_DIR}sitemap.xml`, renderSitemap(portalOrigin(registry)));
   const copied = copyStatic();
 
   console.log(
     `build: ${listed.length} book(s) listed, ${catalogs.size} with a catalog` +
       (skipped.length ? `, ${skipped.length} skipped` : '') +
-      ` -> public/index.html, public/version.txt, public/privacy.html` +
+      ` -> public/index.html, public/version.txt, public/privacy.html, public/404.html, public/sitemap.xml` +
       (copied.length ? `, ${copied.join(', ')}` : ''),
   );
 }
